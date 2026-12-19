@@ -1,0 +1,16 @@
+{
+  "name": "Minhas vendas",
+  "short_name": "Vendas",
+  "description": "Registre vendas e veja o fechamento do dia.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#0b5d63",
+  "lang": "pt-BR",
+  "icons": [
+    {"src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any"},
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

@@ -1,0 +1,2 @@
+// Configuração do Firebase da loja (projeto minhas-71511). Não é senha: identifica o projeto.
+try{if(!localStorage.getItem('minhasvendas.fb'))localStorage.setItem('minhasvendas.fb',JSON.stringify({apiKey:"AIzaSyACeiYqgku7GDDkikkJKYPGHSI6sdDgL_E",authDomain:"minhas-71511.firebaseapp.com",projectId:"minhas-71511",storageBucket:"minhas-71511.firebasestorage.app",messagingSenderId:"694558879685",appId:"1:694558879685:web:16d35cc8b4b7297c19a5ac"}))}catch(e){}
