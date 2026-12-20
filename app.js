@@ -405,7 +405,7 @@ const noCarr=id=>ui.cart.filter(i=>i.p===id).reduce((a,i)=>a+i.q,0);
 const cartao=(p,i)=>{
   const n=noCarr(p.id);
   const est=p.estoque!=null&&p.estoque!==''?Number(p.estoque):null;
-  return `<button class="prod enter${est!==null&&est<=0?' zero':''}" style="animation-delay:${Math.min(i,12)*30}ms" data-add="${esc(p.id)}" aria-label="${esc(p.nome)}, ${R(p.preco)}">${n?`<span class="qt">${n}</span>`:''}<span class="ph">${imgP(p,'foto')}<span class="preco">${R(p.preco)}</span></span><span class="tx"><b>${esc(p.nome)}</b>${est!==null?`<small class="${est<=5?'baixo':''}">${est<=0?'Sem estoque':est+' em estoque'}</small>`:''}</span></button>`};
+  return `<button class="prod enter${est!==null&&est<=0?' zero':''}" style="animation-delay:${Math.min(i,12)*30}ms" data-add="${esc(p.id)}" aria-label="${esc(p.nome)}, ${R(p.preco)}${est!==null&&est<=0?', esgotado':''}">${n?`<span class="qt">${n}</span>`:''}<span class="ph">${imgP(p,'foto')}${est!==null&&est<=0?'<span class="fita" aria-hidden="true">Esgotado</span>':''}<span class="preco">${R(p.preco)}</span></span><span class="tx"><b>${esc(p.nome)}</b>${est!==null?`<small class="${est<=5?'baixo':''}">${est<=0?'Sem estoque':est+' em estoque'}</small>`:''}</span></button>`};
 const VAZIO='<svg class="i" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
 function renderVender(){
   const q=ui.q.trim().toLowerCase();
