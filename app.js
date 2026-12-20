@@ -80,7 +80,7 @@ const pagDe=k=>tem(PAG,k)?PAG[k]:txt(k,20);
 const calmo=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let S={prods:mapa(),dias:mapa(),cfg:{},fech:mapa()};
-let ui={tab:'vender',cart:[],q:'',cat:'',pag:'pix',desc:'',histDia:''};
+let ui={tab:'vender',cart:[],q:'',cat:'',qe:'',catE:'',pag:'pix',desc:'',histDia:''};
 let db=null,base=null,modo='local',carregado=false,assets=null;
 let fb=null; // sincronização Firebase (versão hospedada)
 const FBK='minhasvendas.fb',FBV='10.14.1';
@@ -438,15 +438,26 @@ function addCarrinho(id,el){
 const temEst=p=>p.estoque!=null&&p.estoque!=='';
 const PENC='<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 function renderEstoque(){
-  const ps=listaProds(),cats=listaCats();
-  const ctl=ps.filter(temEst),baixo=ctl.filter(p=>Number(p.estoque)<=5);
-  $('#resEst').innerHTML=ps.length?`<span>${ps.length} ${ps.length>1?'produtos':'produto'}</span><span>${ctl.reduce((a,p)=>a+Math.max(0,Number(p.estoque)),0)} unidades em estoque</span>${baixo.length?`<span class="alerta">${baixo.length} acabando</span>`:''}`:'';
+  const todos=listaProds(),todasCats=listaCats();
+  const ctl=todos.filter(temEst),baixo=ctl.filter(p=>Number(p.estoque)<=5);
+  // filtro: busca por nome + seletor de categoria
+  if(ui.catE&&!todasCats.includes(ui.catE))ui.catE='';
+  const sel=$('#catE');
+  sel.innerHTML=`<option value="">Categorias</option>`+todasCats.map(c=>`<option value="${esc(c)}">${esc(c)} (${todos.filter(p=>catDe(p)===c).length})</option>`).join('');
+  sel.value=ui.catE;
+  $('.filtroEst').hidden=!todos.length;
+  const q=ui.qe.trim().toLowerCase();
+  const ps=todos.filter(p=>(!q||String(p.nome).toLowerCase().includes(q))&&(!ui.catE||catDe(p)===ui.catE));
+  const cats=todasCats.filter(c=>ps.some(p=>catDe(p)===c));
+  const filtrando=!!(q||ui.catE);
+  $('#contE').textContent=filtrando&&todos.length?(ps.length?`${ps.length} de ${todos.length} produtos`:''):'';
+  $('#resEst').innerHTML=todos.length?`<span>${todos.length} ${todos.length>1?'produtos':'produto'}</span><span>${ctl.reduce((a,p)=>a+Math.max(0,Number(p.estoque)),0)} unidades em estoque</span>${baixo.length?`<span class="alerta">${baixo.length} acabando</span>`:''}`:'';
   const linha=p=>{
     const e=temEst(p)?Number(p.estoque):null;
     return `<div class="row rowE">${imgP(p,'th')}<div class="grow"><b>${esc(p.nome)}</b><small>${R(p.preco)}${p.custo!=null&&p.custo!==''?' · custo '+R(p.custo):''}</small><div class="mini2"><button class="btnE" data-entrada="${esc(p.id)}" aria-label="Dar entrada em ${esc(p.nome)}">+ Entrada</button><button class="ed" data-edit="${esc(p.id)}" aria-label="Editar ${esc(p.nome)}">${PENC}Editar</button></div></div><div class="estq${e!==null&&e<=5?' baixo':''}">${e===null?'—':e}<small>${e===null?'sem controle':'em estoque'}</small></div></div>`};
-  $('#listaProd').innerHTML=ps.length?cats.map(c=>{const g=ps.filter(p=>catDe(p)===c);return (cats.length>1?`<div class="grupoL">${esc(c)} <small>${g.length}</small></div>`:'')+g.map(linha).join('')}).join(''):`<div class="vazio">${VAZIO}<p>Nenhum produto ainda.</p><div class="acoes"><button class="btn" data-acao="novoProd">Cadastrar produto</button><button class="ghost" data-acao="exemplos">Usar exemplos</button></div></div>`;
-  const reais=cats.filter(c=>c!==SEMCAT);
-  $('#listaCat').innerHTML=reais.length?reais.map(c=>{const n=ps.filter(p=>catDe(p)===c).length;return `<div class="row"><span class="th semfoto" style="--h:${hue(c)};width:44px;height:44px;border-radius:12px;font-size:18px">${esc(c.charAt(0).toUpperCase())}</span><div class="grow"><b>${esc(c)}</b><small>${n} ${n>1?'produtos':'produto'}</small></div><button class="ghost" data-rencat="${esc(c)}">Renomear</button></div>`}).join(''):`<p class="muted" style="font-size:14px;margin:0">Ao cadastrar um produto, escreva uma categoria (ex.: Doces, Bebidas). Ela aparece aqui e vira filtro na tela de venda.</p>`;
+  $('#listaProd').innerHTML=filtrando&&!ps.length?`<div class="vazio"><p>Nenhum produto encontrado${q?` para “${esc(ui.qe.trim())}”`:''}${ui.catE?` em ${esc(ui.catE)}`:''}.</p><div class="acoes"><button class="ghost" data-acao="limparFiltroE">Limpar busca</button></div></div>`:ps.length?cats.map(c=>{const g=ps.filter(p=>catDe(p)===c);return (todasCats.length>1?`<div class="grupoL">${esc(c)} <small>${g.length}</small></div>`:'')+g.map(linha).join('')}).join(''):`<div class="vazio">${VAZIO}<p>Nenhum produto ainda.</p><div class="acoes"><button class="btn" data-acao="novoProd">Cadastrar produto</button><button class="ghost" data-acao="exemplos">Usar exemplos</button></div></div>`;
+  const reais=todasCats.filter(c=>c!==SEMCAT);
+  $('#listaCat').innerHTML=reais.length?reais.map(c=>{const n=todos.filter(p=>catDe(p)===c).length;return `<div class="row"><span class="th semfoto" style="--h:${hue(c)};width:44px;height:44px;border-radius:12px;font-size:18px">${esc(c.charAt(0).toUpperCase())}</span><div class="grow"><b>${esc(c)}</b><small>${n} ${n>1?'produtos':'produto'}</small></div><button class="ghost" data-rencat="${esc(c)}">Renomear</button></div>`}).join(''):`<p class="muted" style="font-size:14px;margin:0">Ao cadastrar um produto, escreva uma categoria (ex.: Doces, Bebidas). Ela aparece aqui e vira filtro na tela de venda.</p>`;
 }
 function formEntrada(pid){
   const ps=listaProds();
@@ -754,6 +765,7 @@ document.addEventListener('click',e=>{
   if(d.rencat)return renomearCat(d.rencat);
   if(d.edit)return formProd(S.prods[d.edit]);
   if(d.acao==='novoProd')return formProd();
+  if(d.acao==='limparFiltroE'){ui.qe='';ui.catE='';$('#qe').value='';renderEstoque();return}
   if(d.acao==='exemplos'){[['Bolo de pote',12,5,20,'Doces'],['Brigadeiro gourmet',3.5,1.2,60,'Doces'],['Torta de limão (fatia)',9,3.5,null,'Doces'],['Café 200 ml',4,1,null,'Bebidas'],['Suco natural',7,2.5,null,'Bebidas'],['Salgado assado',6.5,2.2,4,'Salgados']].forEach(([nome,preco,custo,estoque,cat])=>salvarProd({id:newId(),nome,cat,preco,custo,estoque,criado:Date.now()},{comEstoque:true}));render();toast('Exemplos criados — edite ou exclua em Estoque.');return}
   if(d.mais!=null){ui.cart[+d.mais].q++;checkout();renderCarrinho();return}
   if(d.menos!=null){const i=ui.cart[+d.menos];i.q--;if(i.q<=0)ui.cart.splice(+d.menos,1);if(!ui.cart.length){fechar();render();return}checkout();renderCarrinho();return}
@@ -762,6 +774,8 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG')t.classList.add('falhou')},true);
 $('#q').addEventListener('input',e=>{ui.q=e.target.value;renderVender()});
+$('#qe').addEventListener('input',e=>{ui.qe=e.target.value;renderEstoque()});
+$('#catE').addEventListener('change',e=>{ui.catE=e.target.value;renderEstoque()});
 $('#avulsa').onclick=formAvulsa;
 $('#novoProd').onclick=()=>formProd();
 $('#finalizar').onclick=checkout;
@@ -790,7 +804,7 @@ $('#instalar').onclick=async()=>{if(!evInstalar)return;evInstalar.prompt();await
 if(!window.claude&&'serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 
 const hot=window.claude&&window.claude.hot;
-if(hot)hot.snapshot(()=>({ui:{tab:ui.tab,cart:ui.cart,pag:ui.pag,desc:ui.desc,q:ui.q,cat:ui.cat,histDia:ui.histDia}}));
-const start=d=>{if(d&&d.ui)Object.assign(ui,d.ui);$('#q').value=ui.q||'';render();conectar()};
+if(hot)hot.snapshot(()=>({ui:{tab:ui.tab,cart:ui.cart,pag:ui.pag,desc:ui.desc,q:ui.q,cat:ui.cat,qe:ui.qe,catE:ui.catE,histDia:ui.histDia}}));
+const start=d=>{if(d&&d.ui)Object.assign(ui,d.ui);$('#q').value=ui.q||'';$('#qe').value=ui.qe||'';render();conectar()};
 if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data||{});
 }
