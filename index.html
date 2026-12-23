@@ -123,6 +123,7 @@ header .wrap{position:relative;z-index:1;padding-block:18px 22px}
 </style>
 <main class="wrap">
 <section id="tab-vender">
+  <div id="turnoBar" class="turnoBar" aria-live="polite"></div>
   <div class="busca"><label class="campoBusca"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Buscar produto" aria-label="Buscar produto ou categoria"></label><button class="ghost" id="avulsa"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Avulso</button></div>
   <div id="cats" class="chips" role="group" aria-label="Filtrar por categoria"></div>
   <div id="gridProd" class="grid"></div>
@@ -200,6 +201,22 @@ header .wrap{position:relative;z-index:1;padding-block:18px 22px}
 .diaH .grow{flex:1}
 .diaH .grow small{display:block;color:var(--mute);font-size:13px}
 .diaH em{font:700 18px var(--disp);font-style:normal}
+.turnoBar{display:flex;align-items:center;gap:12px;margin:16px 0 -4px;padding:10px 10px 10px 12px;border-radius:18px;background:var(--card)}
+.turnoBar:empty{display:none}
+.turnoBar.off{background:light-dark(#fff3e0,#33240f)}
+.turnoBar .grow,.turnoR .grow{flex:1;min-width:0}
+.turnoBar b,.turnoR b{display:block;font-weight:700}
+.turnoBar small,.turnoR small{display:block;color:var(--mute);font-size:13px}
+.turnoBar .btn,.turnoBar .ghost{min-height:42px;padding:0 14px;white-space:nowrap}
+.tIco{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:light-dark(#ffe6dd,#3a1f17);color:var(--coral)}
+.tIco svg{width:22px;height:22px}
+.tIco.av{background:light-dark(hsl(var(--h) 55% 88%),hsl(var(--h) 45% 24%));color:light-dark(hsl(var(--h) 55% 30%),hsl(var(--h) 55% 80%));font:800 17px var(--disp)}
+.turnoR{width:100%;text-align:left;background:none;font:inherit;color:inherit;min-height:0;border-radius:0}
+.turnoR:last-child{border-bottom:0}
+.turnoR em{font:700 16px var(--disp);font-style:normal;white-space:nowrap}
+.tAberto{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--coral);border-radius:99px;padding:2px 7px;vertical-align:2px;margin-left:4px}
+.hero.tHero{margin:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.hero.tHero .k.big{grid-column:1/-1}
 .pend{background:light-dark(#fff3e0,#33240f);border-radius:20px;padding:16px;margin-top:12px}
 .pend .row{border-color:light-dark(#f3dcc0,#4a3517)}
 .pend .row:last-child{border-bottom:0}

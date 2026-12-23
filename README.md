@@ -43,3 +43,7 @@ npx vercel --prod
 3. Coloque a configuração do app Web em `config.js`.
 
 A `apiKey` do Firebase não é secreta: ela só identifica o projeto. Quem protege os dados são as regras do Firestore e o login. Veja `SECURITY.md`.
+
+## Turnos
+
+Na aba Vender, quem chega toca em **Abrir turno** e informa o nome e o troco da gaveta. Toda venda fica marcada com o turno aberto. Em **Encerrar** aparece o resumo do turno, com o dinheiro que deve estar na gaveta (troco + vendas em dinheiro) e um campo para conferir o valor contado. A aba Hoje e o fechamento do dia mostram os turnos separados. Os turnos ficam em `lojas/{uid}/turnos` no Firestore.
