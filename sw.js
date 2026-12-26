@@ -1,5 +1,5 @@
 // Service worker: guarda o app para funcionar sem internet
-const CACHE = 'minhas-vendas-v12';
+const CACHE = 'minhas-vendas-v13';
 const ARQS = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png', 'config.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQS)).then(() => self.skipWaiting()));

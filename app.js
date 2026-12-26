@@ -568,7 +568,7 @@ function totDia(k){if(foraDaJanela(k)){const f=S.fech[k]||{};return{total:f.tota
 function mudouDesde(k){const f=S.fech[k];if(!f||foraDaJanela(k))return false;const r=resumo(k);return Math.abs((f.total||0)-r.total)>.004||f.n!==r.n||(f.entN||0)!==r.ent.length}
 function painelDia(k,modoH){
   const r=resumo(k),f=S.fech[k],hojeD=k===dkey();
-  const acao=f&&!mudouDesde(k)?`<span class="selo">${OK} Finalizado às ${hora(f.fechadoEm)}</span>`:`<button class="btn" data-fechar="${k}">${f?'Atualizar fechamento':'Finalizar o dia'}</button>`;
+  const acao=(f&&!mudouDesde(k)?`<span class="selo">${OK} Finalizado às ${hora(f.fechadoEm)}</span>`:`<button class="btn" data-fechar="${k}">${f?'Atualizar fechamento':'Finalizar o dia'}</button>`)+(f?`<button class="btnImp" data-imprimir="${k}">${ico('impr')}Imprimir</button>`:'');
   let h=`<div class="hero">
     <div class="k big enter"><div><span>${hojeD?'Total vendido hoje':'Total vendido'}</span><b class="num" id="kTot" data-v="0">${R(0)}</b></div><div class="acoes">${acao}</div></div>
     <div class="k enter" style="animation-delay:60ms"><span>Vendas</span><b class="num">${r.n}</b></div>
