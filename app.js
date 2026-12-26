@@ -22,7 +22,8 @@ const ICO={
   dinheiro:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
   cartao:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
   fiado:'<path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
-  turno:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'};
+  turno:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  impr:'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>'};
 const ico=(k,c='i')=>`<svg class="${c}" viewBox="0 0 24 24">${ICO[k]||''}</svg>`;
 const OK='<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
 const LS='minhasvendas.v1';
@@ -61,7 +62,7 @@ function limpaEntrada(e){
 }
 function limpaFech(f,k){
   if(!f||typeof f!=='object'||!chaveOk(k,DIA_OK))return null;
-  return {dia:k,fechadoEm:num0(f.fechadoEm),total:num0(f.total),n:Math.round(num0(f.n)),ticket:num0(f.ticket),lucro:num0(f.lucro),desc:num0(f.desc),entN:Math.round(num0(f.entN)),entQ:Math.round(num0(f.entQ)),texto:txt(f.texto,8000)};
+  return {dia:k,fechadoEm:num0(f.fechadoEm),total:num0(f.total),n:Math.round(num0(f.n)),ticket:num0(f.ticket),lucro:num0(f.lucro),desc:num0(f.desc),entN:Math.round(num0(f.entN)),entQ:Math.round(num0(f.entQ)),texto:txt(f.texto,8000),por:txt(f.por,40)};
 }
 function limpaTurno(t,id){
   if(!t||typeof t!=='object')return null;id=String(id??t.id);if(!chaveOk(id))return null;
@@ -818,22 +819,75 @@ function textoFechamento(k){
   }
   return t;
 }
+function quemEncerra(k){
+  const a=turnoAberto();if(a)return a.nome;
+  const ts=turnosDoDia(k).filter(x=>!x.solto);if(ts.length)return ts[ts.length-1].t.nome;
+  const f=S.fech[k];if(f&&f.por)return f.por;
+  const fs=Object.values(S.fech).filter(x=>x.por).sort((a,b)=>b.fechadoEm-a.fechadoEm);return fs.length?fs[0].por:'';
+}
 function fecharDia(k){
   const txt=textoFechamento(k),f=S.fech[k],hojeD=k===dkey();
-  abrir(`<h2>${f?'Atualizar fechamento':'Finalizar o dia'}</h2><p class="muted" style="margin:-4px 0 12px">${esc(dLong(k))}</p>${(()=>{const a=turnoAberto();return hojeD&&a?`<div class="aviso" style="margin:0 0 12px"><span>O turno de ${esc(a.nome)} ainda está aberto.</span><button class="ghost" data-encerrar="${esc(a.id)}">Encerrar turno</button></div>`:''})()}<pre class="txt" id="ftxt"></pre><p class="muted" style="font-size:14px">${hojeD?'Você ainda pode vender depois de finalizar. Se vender, é só atualizar o fechamento.':'O fechamento fica guardado no Histórico.'}</p><div class="fim"><button class="ghost" data-x>Voltar</button><button class="btn coral" id="okF">${f?'Atualizar e salvar':'Finalizar e salvar no histórico'}</button></div>`);
+  abrir(`<h2>${f?'Atualizar fechamento':'Finalizar o dia'}</h2><p class="muted" style="margin:-4px 0 12px">${esc(dLong(k))}</p>${(()=>{const a=turnoAberto();return hojeD&&a?`<div class="aviso" style="margin:0 0 12px"><span>O turno de ${esc(a.nome)} ainda está aberto.</span><button class="ghost" data-encerrar="${esc(a.id)}">Encerrar turno</button></div>`:''})()}<label class="campo"><span>Quem está encerrando</span><input id="fPor" maxlength="40" autocomplete="off" placeholder="Seu nome" value="${esc(quemEncerra(k))}"></label><pre class="txt" id="ftxt"></pre><p class="muted" style="font-size:14px">${hojeD?'Você ainda pode vender depois de finalizar. Se vender, é só atualizar o fechamento.':'O fechamento fica guardado no Histórico.'}</p><div class="fim"><button class="ghost" data-x>Voltar</button><button class="btn coral" id="okF">${f?'Atualizar e salvar':'Finalizar e salvar no histórico'}</button></div>`);
   $('#ftxt').textContent=txt;
   $('#okF').onclick=()=>{
-    const r=resumo(k);
-    salvarFech(k,{dia:k,fechadoEm:Date.now(),total:Math.round(r.total*100)/100,n:r.n,ticket:Math.round(r.ticket*100)/100,lucro:Math.round(r.lucro*100)/100,desc:r.desc,entN:r.ent.length,entQ:r.entQ,texto:txt});
+    const por=$('#fPor').value.trim().slice(0,40);
+    if(!por){$('#fPor').focus();return toast('Informe quem está encerrando o dia.')}
+    const r=resumo(k),txt2=txt+'\n\nEncerrado por: '+por;
+    salvarFech(k,{dia:k,fechadoEm:Date.now(),total:Math.round(r.total*100)/100,n:r.n,ticket:Math.round(r.ticket*100)/100,lucro:Math.round(r.lucro*100)/100,desc:r.desc,entN:r.ent.length,entQ:r.entQ,texto:txt2,por});
     if(!calmo&&!f)confete();
-    abrir(`<h2>Dia finalizado</h2><p class="muted" style="margin:-4px 0 12px">Salvo no Histórico. Quer mandar o resumo para alguém?</p><pre class="txt" id="ftxt"></pre><div class="fim"><button class="ghost" data-vhist="${k}">Ver no histórico</button><button class="btn coral" id="copiar">Copiar resumo</button></div>`);
-    $('#ftxt').textContent=txt;$('#copiar').onclick=()=>copiar(txt);
+    const din=r.pag.dinheiro?r.pag.dinheiro.v:0;
+    abrir(`<h2>Dia finalizado</h2><p class="muted" style="margin:-4px 0 12px">Salvo no Histórico por ${esc(por)}.</p><div class="retirar"><span>Dinheiro a retirar da gaveta</span><b>${R(din)}</b><small>Vendas em dinheiro do dia. O troco fica na gaveta.</small></div>${papelSel()}<div class="fim"><button class="ghost" data-vhist="${k}">Ver no histórico</button><button class="ghost" id="copiar">Copiar resumo</button><button class="btn coral" data-imprimir="${k}">${ico('impr')}Imprimir</button></div>`);
+    $('#copiar').onclick=()=>copiar(txt2);
     render();
   };
 }
+const PAPEL='minhasvendas.papel';
+const papel=()=>{try{return localStorage.getItem(PAPEL)==='58'?'58':'80'}catch(e){return '80'}};
+const papelSel=()=>`<div class="papel" role="group" aria-label="Largura da bobina"><span>Bobina</span>${['58','80'].map(w=>`<button type="button" data-papel="${w}" aria-pressed="${papel()===w}">${w} mm</button>`).join('')}</div>`;
+function cupomHtml(k){
+  const r=resumo(k),f=S.fech[k]||{};
+  const L=(a,b,cl)=>`<div class="l${cl?' '+cl:''}"><span>${a}</span><span>${b}</span></div>`;
+  const din=r.pag.dinheiro?r.pag.dinheiro.v:0;
+  let h=`<div class="c">MINHAS VENDAS</div><div class="c b">FECHAMENTO DO DIA</div><div class="c">${esc(dCurta(k))}</div>`;
+  h+=`<div class="c">${f.fechadoEm?'Encerrado às '+hora(f.fechadoEm):'Não finalizado'}${f.por?' por':''}</div>${f.por?`<div class="c b">${esc(f.por)}</div>`:''}<hr>`;
+  h+=`<div class="c">DINHEIRO A RETIRAR</div><div class="c big">${R(din)}</div><div class="c p">(vendas em dinheiro, sem o troco)</div><hr>`;
+  h+=L('Total vendido',R(r.total),'b')+L('Vendas',r.n);
+  if(r.desc)h+=L('Descontos',R(r.desc));
+  for(const [p,v] of Object.entries(r.pag).sort((a,b)=>b[1].v-a[1].v))h+=L(esc(pagDe(p))+' ('+v.n+')',R(v.v));
+  const itensDe=vs=>{const ag=mapa();for(const v of vs)for(const it of v.itens||[]){const x=ag[it.n]||(ag[it.n]={q:0,v:0});x.q+=it.q;x.v+=it.q*it.pu}return Object.entries(ag).sort((a,b)=>b[1].q-a[1].q)};
+  // tabela: itens nas linhas, uma coluna por pessoa (turnos com o mesmo nome se somam)
+  const pess=[],porNome=mapa();
+  for(const x of turnosDoDia(k)){if(!x.n)continue;const nome=x.t.nome;let c=porNome[nome];if(!c){c=porNome[nome]={nome,vs:[],total:0,din:0};pess.push(c)}c.vs.push(...x.vs);c.total+=x.total;c.din+=x.pag.dinheiro?x.pag.dinheiro.v:0}
+  if(!pess.length&&r.n)pess.push({nome:'Qtd',vs:r.vs,total:r.total,din:din,sem:true});
+  if(pess.length){
+    const linhas=mapa();
+    pess.forEach((c,ci)=>{for(const v of c.vs)for(const it of v.itens||[]){const cat=it.c||(it.p&&S.prods[it.p]?catDe(S.prods[it.p]):'Avulso');const g=linhas[cat]||(linhas[cat]=mapa());const x=g[it.n]||(g[it.n]={q:pess.map(()=>0)});x.q[ci]+=it.q}});
+    const cats=Object.keys(linhas).sort((a,b)=>a===SEMCAT||a==='Avulso'?1:b===SEMCAT||b==='Avulso'?-1:a.localeCompare(b,'pt-BR'));
+    const nc=pess.length+1;
+    h+=`<hr><div class="c b">${pess[0].sem?'ITENS VENDIDOS':'VENDAS POR TURNO'}</div><table class="tab"><thead><tr><th>Item</th>${pess.map(c=>`<th>${esc(c.nome)}</th>`).join('')}</tr></thead><tbody>`;
+    for(const cat of cats){
+      h+=`<tr class="cat"><td colspan="${nc}">${esc(cat)}</td></tr>`;
+      for(const [n,x] of Object.entries(linhas[cat]).sort((a,b)=>a[0].localeCompare(b[0],'pt-BR')))h+=`<tr><td>${esc(n)}</td>${x.q.map(q=>`<td>${q||'-'}</td>`).join('')}</tr>`;
+    }
+    h+=`</tbody><tfoot><tr><td>Vendas</td>${pess.map(c=>`<td>${c.vs.length}</td>`).join('')}</tr><tr><td>Total</td>${pess.map(c=>`<td>${R(c.total)}</td>`).join('')}</tr><tr><td>Dinheiro</td>${pess.map(c=>`<td>${R(c.din)}</td>`).join('')}</tr></tfoot></table>`;
+    const ts=turnosDoDia(k).filter(x=>!x.solto&&x.n);
+    if(ts.length)h+=`<div class="p">${ts.map(x=>esc(x.t.nome)+' '+hora(x.t.ini)+(x.t.fim?'-'+hora(x.t.fim):' (aberto)')).join(' · ')}</div>`;
+  }
+  const fiado=r.vs.filter(v=>v.pag==='fiado');
+  if(fiado.length){h+=`<hr><div class="b">FIADO A RECEBER</div>`;for(const v of fiado)h+=L(esc(v.obs||'Cliente'),R(v.total))}
+  if(r.ent.length){const ag=mapa();r.ent.forEach(e=>ag[e.n]=(ag[e.n]||0)+e.q);h+=`<hr><div class="b">ENTRADAS NO ESTOQUE</div>`;for(const [n,q] of Object.entries(ag))h+=L(esc(n),'+'+q)}
+  h+=`<hr><div class="ass">Conferido por:</div><div class="linha"></div><div class="c p">Impresso em ${esc(new Date().toLocaleDateString('pt-BR'))} às ${hora(Date.now())}</div>`;
+  return h;
+}
+function imprimir(k){
+  const el=$('#cupom');el.innerHTML=cupomHtml(k);el.className='w'+papel();
+  document.body.classList.add('imprimindo');
+  setTimeout(()=>{try{window.print()}catch(e){toast('Não consegui abrir a impressão neste aparelho.')}},60);
+}
+addEventListener('afterprint',()=>document.body.classList.remove('imprimindo'));
 function verTexto(k){
   const f=S.fech[k],txt=f&&!mudouDesde(k)&&f.texto?f.texto:textoFechamento(k);
-  abrir(`<h2>Texto do fechamento</h2><pre class="txt" id="ftxt"></pre><div class="fim"><button class="ghost" data-x>Fechar</button><button class="btn coral" id="copiar">Copiar resumo</button></div>`);
+  abrir(`<h2>Texto do fechamento</h2><pre class="txt" id="ftxt"></pre>${papelSel()}<div class="fim"><button class="ghost" data-x>Fechar</button><button class="ghost" id="copiar">Copiar resumo</button><button class="btn coral" data-imprimir="${k}">${ico('impr')}Imprimir</button></div>`);
   $('#ftxt').textContent=txt;$('#copiar').onclick=()=>copiar(txt);
 }
 async function copiar(txt){try{await navigator.clipboard.writeText(txt);toast('Resumo copiado.')}catch(e){const s=getSelection(),r=document.createRange();r.selectNodeContents($('#ftxt'));s.removeAllRanges();s.addRange(r);toast('Texto selecionado — copie pelo menu do aparelho.')}}
@@ -857,6 +911,8 @@ document.addEventListener('click',e=>{
   if(b.id==='meta')return formMeta();
   if(b.id==='nuvem'||d.acao==='nuvem')return formNuvem();
   if(d.fechar)return fecharDia(d.fechar);
+  if(d.imprimir)return imprimir(d.imprimir);
+  if(d.papel){try{localStorage.setItem(PAPEL,d.papel)}catch(err){}$$('[data-papel]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.papel===d.papel));return}
   if(d.acao==='abrirTurno')return formAbrirTurno();
   if(d.encerrar)return formEncerrar(d.encerrar);
   if(d.verturno)return verTurno(d.verturno);
