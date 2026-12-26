@@ -348,14 +348,23 @@ nav button[aria-current=page]{background:var(--teal);color:#fff}
   #cupom .l span:last-child{white-space:nowrap}
   #cupom hr{border:0;border-top:1px dashed #000;margin:6px 0}
   #cupom .ass{margin-top:14px}
-  #cupom .tab{width:100%;border-collapse:collapse;margin:3px 0;table-layout:auto}
-  #cupom .tab th,#cupom .tab td{padding:1px 0 1px 2.5mm;text-align:right;vertical-align:top;overflow-wrap:anywhere}
-  #cupom .tab th:first-child,#cupom .tab td:first-child{text-align:left;padding-left:0}
-  #cupom .tab th{border-bottom:1px solid #000;font-weight:700;text-transform:uppercase;font-size:.92em}
-  #cupom .tab tr.cat td{font-weight:700;text-align:left;padding-top:4px;border-bottom:1px dotted #000}
-  #cupom .tab tfoot td{font-weight:700;white-space:nowrap}
-  #cupom .tab tfoot tr:first-child td{border-top:1px solid #000;padding-top:2px}
-  #cupom.w58 .tab{font-size:10px}
+  #cupom .cpCols{display:grid;grid-template-columns:1fr;gap:0;margin-top:4px}
+  #cupom .cpCols.n2{grid-template-columns:1fr 1fr}
+  #cupom .cpCol{padding:2px 0 4px}
+  #cupom .cpCols.n2 .cpCol:nth-child(odd){padding-right:2mm;border-right:1px dashed #000}
+  #cupom .cpCols.n2 .cpCol:nth-child(even){padding-left:2mm}
+  #cupom .cpCols.n2 .cpCol:nth-child(n+3){border-top:1px dashed #000;margin-top:2mm;padding-top:2mm}
+  #cupom .cpNome{font-weight:800;text-transform:uppercase;font-size:1.15em;border-bottom:1px solid #000;padding-bottom:1px;overflow-wrap:anywhere}
+  #cupom .cpCol .p{margin-bottom:3px}
+  #cupom .cpIt{display:flex;gap:1.5mm;padding:1px 0}
+  #cupom .cpIt b{min-width:3ch;text-align:right;flex:none}
+  #cupom .cpIt span{overflow-wrap:anywhere}
+  #cupom .cpTot{border-top:1px solid #000;margin-top:3px;padding-top:2px}
+  #cupom .cpTot span{display:block;font-size:.9em}
+  #cupom .cpTot b{display:block;font-size:1.1em}
+  #cupom.w58 .cpCols.n2{grid-template-columns:1fr}
+  #cupom.w58 .cpCols.n2 .cpCol{border-right:0!important;padding:2px 0 4px!important}
+  #cupom.w58 .cpCols.n2 .cpCol+.cpCol{border-top:1px dashed #000;margin-top:2mm;padding-top:2mm!important}
   #cupom .linha{border-bottom:1px solid #000;height:22px;margin-bottom:6px}
 }
 pre.txt{white-space:pre-wrap;background:var(--card);border-radius:16px;padding:16px;font:14px/1.55 Inter,system-ui,sans-serif;margin:0}

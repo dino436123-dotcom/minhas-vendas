@@ -91,7 +91,7 @@ const pagDe=k=>tem(PAG,k)?PAG[k]:txt(k,20);
 const calmo=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let S={prods:mapa(),dias:mapa(),cfg:{},fech:mapa(),turnos:mapa()};
-let ui={tab:'vender',cart:[],q:'',cat:'',qe:'',catE:'',pag:'pix',desc:'',histDia:''};
+let ui={tab:'vender',cart:[],q:'',cat:'',qe:'',catE:'',pag:'dinheiro',desc:'',histDia:''};
 let db=null,base=null,modo='local',carregado=false,assets=null;
 let fb=null; // sincronização Firebase (versão hospedada)
 const FBK='minhasvendas.fb',FBV='10.14.1';
@@ -835,8 +835,7 @@ function fecharDia(k){
     const r=resumo(k),txt2=txt+'\n\nEncerrado por: '+por;
     salvarFech(k,{dia:k,fechadoEm:Date.now(),total:Math.round(r.total*100)/100,n:r.n,ticket:Math.round(r.ticket*100)/100,lucro:Math.round(r.lucro*100)/100,desc:r.desc,entN:r.ent.length,entQ:r.entQ,texto:txt2,por});
     if(!calmo&&!f)confete();
-    const din=r.pag.dinheiro?r.pag.dinheiro.v:0;
-    abrir(`<h2>Dia finalizado</h2><p class="muted" style="margin:-4px 0 12px">Salvo no Histórico por ${esc(por)}.</p><div class="retirar"><span>Dinheiro a retirar da gaveta</span><b>${R(din)}</b><small>Vendas em dinheiro do dia. O troco fica na gaveta.</small></div>${papelSel()}<div class="fim"><button class="ghost" data-vhist="${k}">Ver no histórico</button><button class="ghost" id="copiar">Copiar resumo</button><button class="btn coral" data-imprimir="${k}">${ico('impr')}Imprimir</button></div>`);
+    abrir(`<h2>Dia finalizado</h2><p class="muted" style="margin:-4px 0 12px">Salvo no Histórico por ${esc(por)}.</p><div class="retirar"><span>Total a retirar da gaveta</span><b>${R(r.total)}</b><small>${r.n} ${r.n===1?'venda':'vendas'} no dia. O troco fica na gaveta.</small></div>${papelSel()}<div class="fim"><button class="ghost" data-vhist="${k}">Ver no histórico</button><button class="ghost" id="copiar">Copiar resumo</button><button class="btn coral" data-imprimir="${k}">${ico('impr')}Imprimir</button></div>`);
     $('#copiar').onclick=()=>copiar(txt2);
     render();
   };
@@ -847,34 +846,21 @@ const papelSel=()=>`<div class="papel" role="group" aria-label="Largura da bobin
 function cupomHtml(k){
   const r=resumo(k),f=S.fech[k]||{};
   const L=(a,b,cl)=>`<div class="l${cl?' '+cl:''}"><span>${a}</span><span>${b}</span></div>`;
-  const din=r.pag.dinheiro?r.pag.dinheiro.v:0;
   let h=`<div class="c">MINHAS VENDAS</div><div class="c b">FECHAMENTO DO DIA</div><div class="c">${esc(dCurta(k))}</div>`;
   h+=`<div class="c">${f.fechadoEm?'Encerrado às '+hora(f.fechadoEm):'Não finalizado'}${f.por?' por':''}</div>${f.por?`<div class="c b">${esc(f.por)}</div>`:''}<hr>`;
-  h+=`<div class="c">DINHEIRO A RETIRAR</div><div class="c big">${R(din)}</div><div class="c p">(vendas em dinheiro, sem o troco)</div><hr>`;
-  h+=L('Total vendido',R(r.total),'b')+L('Vendas',r.n);
-  if(r.desc)h+=L('Descontos',R(r.desc));
-  for(const [p,v] of Object.entries(r.pag).sort((a,b)=>b[1].v-a[1].v))h+=L(esc(pagDe(p))+' ('+v.n+')',R(v.v));
-  const itensDe=vs=>{const ag=mapa();for(const v of vs)for(const it of v.itens||[]){const x=ag[it.n]||(ag[it.n]={q:0,v:0});x.q+=it.q;x.v+=it.q*it.pu}return Object.entries(ag).sort((a,b)=>b[1].q-a[1].q)};
-  // tabela: itens nas linhas, uma coluna por pessoa (turnos com o mesmo nome se somam)
+  h+=`<div class="c">TOTAL A RETIRAR</div><div class="c big">${R(r.total)}</div><div class="c">${r.n} ${r.n===1?'venda':'vendas'}</div>`;
+  // turnos lado a lado: uma coluna por pessoa (turnos com o mesmo nome se somam)
   const pess=[],porNome=mapa();
-  for(const x of turnosDoDia(k)){if(!x.n)continue;const nome=x.t.nome;let c=porNome[nome];if(!c){c=porNome[nome]={nome,vs:[],total:0,din:0};pess.push(c)}c.vs.push(...x.vs);c.total+=x.total;c.din+=x.pag.dinheiro?x.pag.dinheiro.v:0}
-  if(!pess.length&&r.n)pess.push({nome:'Qtd',vs:r.vs,total:r.total,din:din,sem:true});
+  for(const x of turnosDoDia(k)){if(!x.n)continue;const nome=x.t.nome;let c=porNome[nome];if(!c){c=porNome[nome]={nome,vs:[],total:0,hs:[]};pess.push(c)}c.vs.push(...x.vs);c.total+=x.total;if(!x.solto)c.hs.push(hora(x.t.ini)+(x.t.fim?' às '+hora(x.t.fim):''))}
+  const itensDe=vs=>{const ag=mapa();for(const v of vs)for(const it of v.itens||[]){const x=ag[it.n]||(ag[it.n]={q:0});x.q+=it.q}return Object.entries(ag).sort((a,b)=>b[1].q-a[1].q||a[0].localeCompare(b[0],'pt-BR'))};
+  const lista=vs=>itensDe(vs).map(([n,x])=>`<div class="cpIt"><b>${x.q}</b><span>${esc(n)}</span></div>`).join('');
   if(pess.length){
-    const linhas=mapa();
-    pess.forEach((c,ci)=>{for(const v of c.vs)for(const it of v.itens||[]){const cat=it.c||(it.p&&S.prods[it.p]?catDe(S.prods[it.p]):'Avulso');const g=linhas[cat]||(linhas[cat]=mapa());const x=g[it.n]||(g[it.n]={q:pess.map(()=>0)});x.q[ci]+=it.q}});
-    const cats=Object.keys(linhas).sort((a,b)=>a===SEMCAT||a==='Avulso'?1:b===SEMCAT||b==='Avulso'?-1:a.localeCompare(b,'pt-BR'));
-    const nc=pess.length+1;
-    h+=`<hr><div class="c b">${pess[0].sem?'ITENS VENDIDOS':'VENDAS POR TURNO'}</div><table class="tab"><thead><tr><th>Item</th>${pess.map(c=>`<th>${esc(c.nome)}</th>`).join('')}</tr></thead><tbody>`;
-    for(const cat of cats){
-      h+=`<tr class="cat"><td colspan="${nc}">${esc(cat)}</td></tr>`;
-      for(const [n,x] of Object.entries(linhas[cat]).sort((a,b)=>a[0].localeCompare(b[0],'pt-BR')))h+=`<tr><td>${esc(n)}</td>${x.q.map(q=>`<td>${q||'-'}</td>`).join('')}</tr>`;
-    }
-    h+=`</tbody><tfoot><tr><td>Vendas</td>${pess.map(c=>`<td>${c.vs.length}</td>`).join('')}</tr><tr><td>Total</td>${pess.map(c=>`<td>${R(c.total)}</td>`).join('')}</tr><tr><td>Dinheiro</td>${pess.map(c=>`<td>${R(c.din)}</td>`).join('')}</tr></tfoot></table>`;
-    const ts=turnosDoDia(k).filter(x=>!x.solto&&x.n);
-    if(ts.length)h+=`<div class="p">${ts.map(x=>esc(x.t.nome)+' '+hora(x.t.ini)+(x.t.fim?'-'+hora(x.t.fim):' (aberto)')).join(' · ')}</div>`;
+    h+=`<hr><div class="c b">${pess.length>1?'VENDAS POR TURNO':'TURNO'}</div><div class="cpCols n${Math.min(pess.length,2)}">`;
+    h+=pess.map(c=>`<div class="cpCol"><div class="cpNome">${esc(c.nome)}</div>${c.hs.length?`<div class="p">${c.hs.join(', ')}</div>`:''}${lista(c.vs)}<div class="cpTot"><span>${c.vs.length} ${c.vs.length===1?'venda':'vendas'}</span><b>${R(c.total)}</b></div></div>`).join('');
+    h+=`</div>`;
+  }else if(r.n){
+    h+=`<hr><div class="c b">ITENS VENDIDOS</div><div class="cpCols n1"><div class="cpCol">${lista(r.vs)}</div></div>`;
   }
-  const fiado=r.vs.filter(v=>v.pag==='fiado');
-  if(fiado.length){h+=`<hr><div class="b">FIADO A RECEBER</div>`;for(const v of fiado)h+=L(esc(v.obs||'Cliente'),R(v.total))}
   if(r.ent.length){const ag=mapa();r.ent.forEach(e=>ag[e.n]=(ag[e.n]||0)+e.q);h+=`<hr><div class="b">ENTRADAS NO ESTOQUE</div>`;for(const [n,q] of Object.entries(ag))h+=L(esc(n),'+'+q)}
   h+=`<hr><div class="ass">Conferido por:</div><div class="linha"></div><div class="c p">Impresso em ${esc(new Date().toLocaleDateString('pt-BR'))} às ${hora(Date.now())}</div>`;
   return h;
