@@ -70,12 +70,18 @@ header .wrap{position:relative;z-index:1;padding-block:18px 22px}
 .nuvem.off{background:#fff;color:var(--deep)}
 .nuvem[hidden]{display:none}
 .passos{margin:0 0 12px;padding-left:20px;font-size:15px;display:grid;gap:6px}
+/* chave de setor: Frios (verde, como antes) e Sorvetes (rosa) */
+:root[data-setor=sorvetes]{--teal:light-dark(#9c2f6b,#a8397a);--deep:light-dark(#7a2153,#6e1f4d);--tealink:light-dark(#9c2f6b,#f08cc4)}
+.setorSw{display:inline-flex;margin-top:14px;padding:4px;gap:4px;border-radius:99px;background:var(--deep);position:relative}
+.setorSw button{min-height:40px;padding:0 18px;border-radius:99px;font-weight:700;font-size:15px;color:#fff;opacity:.8}
+.setorSw button[aria-pressed=true]{background:#fff;color:var(--deep);opacity:1;box-shadow:0 2px 8px #0003}
 #instalar{display:none;background:#fff;color:var(--deep);font-weight:600;padding:0 14px;font-size:14px;min-height:38px}
 </style>
 <header>
   <div class="wrap">
     <div class="top"><p><b>Minhas vendas</b><br><span id="saud"></span></p><span class="topB"><button id="nuvem" class="nuvem off" hidden>Sincronizar</button><button id="instalar">Instalar app</button></span></div>
-    <div class="lbl">Vendido hoje</div>
+    <div id="setor" class="setorSw" role="group" aria-label="Escolher o caixa"></div>
+    <div class="lbl" id="lblHoje">Vendido hoje</div>
     <div id="hoje" class="num" data-v="0">R$ 0,00</div>
     <div class="mini" id="chips"></div>
     <button id="meta"></button>
@@ -345,6 +351,7 @@ nav button[aria-current=page]{background:var(--teal);color:#fff}
   #cupom .c{text-align:center}
   #cupom .b{font-weight:700}
   #cupom .p{font-size:.85em}
+  #cupom .big2{font-size:1.4em;font-weight:800;border:1.5px solid #000;margin:3px 0;padding:1px 0}
   #cupom .big{font-size:2.2em;font-weight:800;line-height:1.2}
   #cupom .l{display:flex;justify-content:space-between;gap:6px}
   #cupom .l span:first-child{overflow-wrap:anywhere}

@@ -47,3 +47,11 @@ A `apiKey` do Firebase não é secreta: ela só identifica o projeto. Quem prote
 ## Turnos
 
 Na aba Vender, quem chega toca em **Abrir turno** e informa o nome e o troco da gaveta. Toda venda fica marcada com o turno aberto. Em **Encerrar** aparece o resumo do turno, com o dinheiro que deve estar na gaveta (troco + vendas em dinheiro) e um campo para conferir o valor contado. A aba Hoje e o fechamento do dia mostram os turnos separados. Os turnos ficam em `lojas/{uid}/turnos` no Firestore.
+
+## Caixas por setor (Frios e Sorvetes)
+
+No topo há uma chave para escolher o caixa: **Frios** ou **Sorvetes**. Cada aparelho lembra a última escolha. Cada setor tem os próprios produtos, turno aberto, vendas, meta, fechamento do dia, resumo impresso e histórico. O caixa Sorvetes aparece em rosa para não confundir.
+
+- Produtos e vendas de antes da mudança ficam em **Frios**.
+- Para levar produtos para Sorvetes: Estoque → Categorias → **Mover** (a categoria inteira), ou Editar → Setor (um produto).
+- No Firestore, o fechamento de Frios continua com o id do dia (`2026-12-27`) e o de Sorvetes usa `2026-12-27_sorvetes`. Vendas e entradas têm o campo `se`, produtos e turnos o campo `setor`.

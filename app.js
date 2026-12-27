@@ -27,6 +27,12 @@ const ICO={
 const ico=(k,c='i')=>`<svg class="${c}" viewBox="0 0 24 24">${ICO[k]||''}</svg>`;
 const OK='<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
 const LS='minhasvendas.v1';
+/* ---------- setores: cada setor tem produtos, turnos, vendas e fechamento próprios ---------- */
+const SETORES={frios:'Frios',sorvetes:'Sorvetes'};
+const SETOR_PAD='frios'; // dados antigos (sem setor) ficam em Frios
+const SETK='minhasvendas.setor';
+const setorOk=v=>tem(SETORES,v)?v:SETOR_PAD;
+const setorNome=v=>SETORES[setorOk(v)];
 /* ---------- validação: todo dado lido (aparelho, nuvem ou backup) passa por aqui ---------- */
 const ID_OK=/^[A-Za-z0-9_-]{1,64}$/,DIA_OK=/^\d{4}-\d\d-\d\d$/,PROIBIDAS=new Set(['__proto__','constructor','prototype']);
 const chaveOk=(k,re=ID_OK)=>typeof k==='string'&&re.test(k)&&!PROIBIDAS.has(k);
@@ -38,7 +44,7 @@ const tem=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const FOTO_OK=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 function limpaProd(p,id){
   if(!p||typeof p!=='object')return null;id=String(id??p.id);if(!chaveOk(id))return null;
-  const o={id,nome:txt(p.nome,60)||'Sem nome',cat:txt(p.cat,40),preco:num0(p.preco),custo:numOuNulo(p.custo),estoque:p.estoque==null||p.estoque===''?null:Math.round(num0(p.estoque)),criado:num0(p.criado)};
+  const o={id,nome:txt(p.nome,60)||'Sem nome',cat:txt(p.cat,40),setor:setorOk(p.setor),preco:num0(p.preco),custo:numOuNulo(p.custo),estoque:p.estoque==null||p.estoque===''?null:Math.round(num0(p.estoque)),criado:num0(p.criado)};
   if(typeof p.foto==='string'&&chaveOk(p.foto))o.foto=p.foto;
   if(typeof p.fotoData==='string'&&p.fotoData.length<400000&&FOTO_OK.test(p.fotoData))o.fotoData=p.fotoData;
   return o;
@@ -47,7 +53,7 @@ function limpaVenda(v){
   if(!v||typeof v!=='object')return null;
   if(v.del===true&&v.total==null)return {del:true};
   const itens=Array.isArray(v.itens)?v.itens.slice(0,300).filter(i=>i&&typeof i==='object').map(i=>({p:chaveOk(i.p)?i.p:null,n:txt(i.n,60),q:Math.round(num0(i.q)),pu:num0(i.pu),cu:numOuNulo(i.cu),c:txt(i.c,40)})):[];
-  const o={t:num0(v.t),itens,desc:num0(v.desc),total:num0(v.total),pag:tem(PAG,v.pag)?v.pag:'pix',obs:txt(v.obs,80)};
+  const o={t:num0(v.t),itens,desc:num0(v.desc),total:num0(v.total),pag:tem(PAG,v.pag)?v.pag:'pix',obs:txt(v.obs,80),se:setorOk(v.se)};
   if(chaveOk(v.tu))o.tu=v.tu;
   if(v.vd)o.vd=txt(v.vd,40);
   if(v.del===true)o.del=true;
@@ -56,21 +62,25 @@ function limpaVenda(v){
 function limpaEntrada(e){
   if(!e||typeof e!=='object')return null;
   if(e.del===true&&e.q==null)return {del:true};
-  const o={t:num0(e.t),p:chaveOk(e.p)?e.p:null,n:txt(e.n,60),c:txt(e.c,40),q:Math.round(num0(e.q)),cu:numOuNulo(e.cu),obs:txt(e.obs,80)};
+  const o={t:num0(e.t),p:chaveOk(e.p)?e.p:null,n:txt(e.n,60),c:txt(e.c,40),q:Math.round(num0(e.q)),cu:numOuNulo(e.cu),obs:txt(e.obs,80),se:setorOk(e.se)};
   if(e.del===true)o.del=true;
   return o;
 }
+// fechamento: id = dia (Frios, como antes) ou dia + '_' + setor (ex.: 2026-12-27_sorvetes)
+const FECH_OK=/^\d{4}-\d\d-\d\d(_[a-z]{1,20})?$/;
+const fechId=(k,se)=>setorOk(se)===SETOR_PAD?k:k+'_'+setorOk(se);
 function limpaFech(f,k){
-  if(!f||typeof f!=='object'||!chaveOk(k,DIA_OK))return null;
-  return {dia:k,fechadoEm:num0(f.fechadoEm),total:num0(f.total),n:Math.round(num0(f.n)),ticket:num0(f.ticket),lucro:num0(f.lucro),desc:num0(f.desc),entN:Math.round(num0(f.entN)),entQ:Math.round(num0(f.entQ)),texto:txt(f.texto,8000),por:txt(f.por,40)};
+  if(!f||typeof f!=='object'||!chaveOk(k,FECH_OK))return null;
+  const dia=k.slice(0,10),se=k.length>10?k.slice(11):SETOR_PAD;if(!tem(SETORES,se))return null;
+  return {dia,setor:se,fechadoEm:num0(f.fechadoEm),total:num0(f.total),n:Math.round(num0(f.n)),ticket:num0(f.ticket),lucro:num0(f.lucro),desc:num0(f.desc),entN:Math.round(num0(f.entN)),entQ:Math.round(num0(f.entQ)),texto:txt(f.texto,8000),por:txt(f.por,40)};
 }
 function limpaTurno(t,id){
   if(!t||typeof t!=='object')return null;id=String(id??t.id);if(!chaveOk(id))return null;
-  const o={id,nome:txt(t.nome,40).trim()||'Sem nome',ini:num0(t.ini),fim:numOuNulo(t.fim),fundo:num0(t.fundo),contado:numOuNulo(t.contado),dia:chaveOk(t.dia,DIA_OK)?t.dia:dkey(new Date(num0(t.ini)||Date.now()))};
+  const o={id,nome:txt(t.nome,40).trim()||'Sem nome',setor:setorOk(t.setor),ini:num0(t.ini),fim:numOuNulo(t.fim),fundo:num0(t.fundo),contado:numOuNulo(t.contado),dia:chaveOk(t.dia,DIA_OK)?t.dia:dkey(new Date(num0(t.ini)||Date.now()))};
   if(t.del===true)o.del=true;
   return o;
 }
-const limpaCfg=c=>({meta:c&&typeof c==='object'?numOuNulo(c.meta):null});
+const limpaCfg=c=>({meta:c&&typeof c==='object'?numOuNulo(c.meta):null,metaSorvetes:c&&typeof c==='object'?numOuNulo(c.metaSorvetes):null});
 function limpaEstado(o){
   const S2={prods:mapa(),dias:mapa(),cfg:limpaCfg(o&&o.cfg),fech:mapa(),turnos:mapa()};
   if(!o||typeof o!=='object')return S2;
@@ -91,7 +101,12 @@ const pagDe=k=>tem(PAG,k)?PAG[k]:txt(k,20);
 const calmo=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let S={prods:mapa(),dias:mapa(),cfg:{},fech:mapa(),turnos:mapa()};
-let ui={tab:'vender',cart:[],q:'',cat:'',qe:'',catE:'',pag:'dinheiro',desc:'',histDia:''};
+let ui={tab:'vender',cart:[],q:'',cat:'',qe:'',catE:'',pag:'dinheiro',desc:'',histDia:'',setor:(()=>{try{return setorOk(localStorage.getItem(SETK))}catch(e){return SETOR_PAD}})()};
+const SE=()=>setorOk(ui.setor);
+const doSetor=x=>setorOk(x&&(x.se||x.setor))===SE();
+const fechDe=k=>S.fech[fechId(k,SE())];
+const fechDias=()=>Object.values(S.fech).filter(f=>f.setor===SE()).map(f=>f.dia);
+const metaDe=()=>Number(SE()===SETOR_PAD?S.cfg.meta:S.cfg.metaSorvetes)||0;
 let db=null,base=null,modo='local',carregado=false,assets=null;
 let fb=null; // sincronização Firebase (versão hospedada)
 const FBK='minhasvendas.fb',FBV='10.14.1';
@@ -166,10 +181,11 @@ function gravarItem(k,campo,id,obj){ // campo 'v' = venda, 'e' = entrada; obj co
   });else lsSave();
 }
 const gravarVenda=(k,id,v)=>gravarItem(k,'v',id,v);
-function salvarFech(k,f){
-  S.fech=Object.assign(mapa(),S.fech,{[k]:f});
-  if(modo==='fb')fb.F.setDoc(fbRef('fechamentos',k),f).catch(fbErro);
-  else if(db)fila('f'+k,()=>base.collection('fechamentos').doc(k).set(f));else lsSave();
+function salvarFech(id,f){ // id = fechId(dia,setor)
+  if(!chaveOk(id,FECH_OK))return;
+  S.fech=Object.assign(mapa(),S.fech,{[id]:f});
+  if(modo==='fb')fb.F.setDoc(fbRef('fechamentos',id),f).catch(fbErro);
+  else if(db)fila('f'+id,()=>base.collection('fechamentos').doc(id).set(f));else lsSave();
 }
 function salvarTurno(t){
   S.turnos=Object.assign(mapa(),S.turnos,{[t.id]:t});
@@ -348,9 +364,9 @@ async function conectar(){
 }
 
 /* ---------- cálculos ---------- */
-function entradasDo(k){const d=S.dias[k];return d&&d.e?Object.entries(d.e).map(([id,v])=>({...v,id})).filter(v=>!v.del&&v.q).sort((a,b)=>a.t-b.t):[]}
-function vendasDo(k){const d=S.dias[k];return d&&d.v?Object.entries(d.v).map(([id,v])=>({...v,id})).filter(v=>!v.del&&v.total!=null).sort((a,b)=>a.t-b.t):[]}
-const listaTurnos=()=>Object.values(S.turnos||{}).filter(t=>!t.del).sort((a,b)=>a.ini-b.ini);
+function entradasDo(k){const d=S.dias[k];return d&&d.e?Object.entries(d.e).map(([id,v])=>({...v,id})).filter(v=>!v.del&&v.q&&doSetor(v)).sort((a,b)=>a.t-b.t):[]}
+function vendasDo(k){const d=S.dias[k];return d&&d.v?Object.entries(d.v).map(([id,v])=>({...v,id})).filter(v=>!v.del&&v.total!=null&&doSetor(v)).sort((a,b)=>a.t-b.t):[]}
+const listaTurnos=()=>Object.values(S.turnos||{}).filter(t=>!t.del&&doSetor(t)).sort((a,b)=>a.ini-b.ini);
 const turnoAberto=()=>{const a=listaTurnos().filter(t=>t.fim==null);return a.length?a[a.length-1]:null};
 const quando=t=>dkey(new Date(t))===dkey()?hora(t):new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+hora(t);
 function vendasDoTurno(id){const vs=[];for(const k of Object.keys(S.dias))for(const v of vendasDo(k))if(v.tu===id)vs.push(v);return vs.sort((a,b)=>a.t-b.t)}
@@ -371,7 +387,7 @@ function turnosDoDia(k){ // turnos com vendas no dia ou abertos no dia; "Sem tur
 }
 function textoTurno(r){
   const t=r.t;
-  let s=`Turno de ${t.nome}\n${quando(t.ini)}${t.fim?' até '+quando(t.fim):' · ainda aberto'}\n\nTotal vendido: ${R(r.total)}\nVendas: ${r.n}`;
+  let s=`Turno de ${t.nome} · ${setorNome(t.setor)}\n${quando(t.ini)}${t.fim?' até '+quando(t.fim):' · ainda aberto'}\n\nTotal vendido: ${R(r.total)}\nVendas: ${r.n}`;
   if(r.n)s+=`\n\nPor pagamento:\n`+Object.entries(r.pag).sort((a,b)=>b[1].v-a[1].v).map(([p,v])=>`• ${pagDe(p)}: ${R(v.v)} (${v.n})`).join('\n');
   s+=`\n\nDinheiro na gaveta:\n• Troco inicial: ${R(t.fundo)}\n• Vendas em dinheiro: ${R(r.din)}\n• Deve ter: ${R(r.gaveta)}`;
   if(t.contado!=null){const d=t.contado-r.gaveta;s+=`\n• Contado: ${R(t.contado)}${Math.abs(d)<.005?' (confere)':d>0?' (sobrou '+R(d)+')':' (faltou '+R(-d)+')'}`}
@@ -419,12 +435,13 @@ function renderTopo(){
   const k=dkey(),hj=resumo(k),ont=resumo(shift(k,-1)).total;
   const h=new Date().getHours();
   $('#saud').textContent=(h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+' · '+dLong(k).toLowerCase();
+  renderSetor();
   contar($('#hoje'),hj.total);
   let c=`<span>${hj.n} ${hj.n===1?'venda':'vendas'}</span>`;
   if(hj.n)c+=`<span>ticket ${R(hj.ticket)}</span>`;
   if(ont>0){const p=Math.round((hj.total-ont)/ont*100);c+=`<span class="${p>=0?'up':''}">${p>=0?'+':''}${p}% vs ontem</span>`}
   $('#chips').innerHTML=c;
-  const meta=Number(S.cfg.meta)||0,m=$('#meta');
+  const meta=metaDe(),m=$('#meta');
   if(meta>0){
     const pc=Math.min(100,hj.total/meta*100);
     m.innerHTML=`<span class="l"><span>Meta do dia ${R(meta)}</span><span>${hj.total>=meta?'Batida!':Math.floor(pc)+'%'}</span></span><span class="tr"><i></i></span>`;
@@ -447,8 +464,9 @@ function render(){
   if(ui.tab==='historico')renderHistorico();
   renderCarrinho();
 }
-const listaProds=()=>Object.values(S.prods).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
-const listaCats=()=>{const s=new Set(Object.values(S.prods).map(catDe));return [...s].sort((a,b)=>a===SEMCAT?1:b===SEMCAT?-1:a.localeCompare(b,'pt-BR'))};
+const prodsSetor=()=>Object.values(S.prods).filter(doSetor);
+const listaProds=()=>prodsSetor().sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
+const listaCats=()=>{const s=new Set(prodsSetor().map(catDe));return [...s].sort((a,b)=>a===SEMCAT?1:b===SEMCAT?-1:a.localeCompare(b,'pt-BR'))};
 const noCarr=id=>ui.cart.filter(i=>i.p===id).reduce((a,i)=>a+i.q,0);
 const cartao=(p,i)=>{
   const n=noCarr(p.id);
@@ -473,7 +491,8 @@ function renderVender(){
   const ps=todos.filter(p=>(!q||String(p.nome).toLowerCase().includes(q)||catDe(p).toLowerCase().includes(q))&&(!ui.cat||catDe(p)===ui.cat));
   const el=$('#gridProd');
   if(!todos.length){
-    el.innerHTML=carregado?`<div class="vazio" style="grid-column:1/-1">${VAZIO}<p>Cadastre seus produtos para vender com um toque.</p><div class="acoes"><button class="btn" data-acao="novoProd">Cadastrar produto</button><button class="ghost" data-acao="exemplos">Usar exemplos</button></div></div>`:`<div class="vazio" style="grid-column:1/-1"><p>Carregando…</p></div>`;
+    const outros=Object.keys(S.prods).length;
+    el.innerHTML=carregado?`<div class="vazio" style="grid-column:1/-1">${VAZIO}<p>${outros?`Nenhum produto em ${esc(setorNome(SE()))} ainda. Cadastre aqui, ou na aba Estoque do outro caixa toque em Editar e escolha o setor ${esc(setorNome(SE()))}.`:'Cadastre seus produtos para vender com um toque.'}</p><div class="acoes"><button class="btn" data-acao="novoProd">Cadastrar produto</button><button class="ghost" data-acao="exemplos">Usar exemplos</button></div></div>`:`<div class="vazio" style="grid-column:1/-1"><p>Carregando…</p></div>`;
     return;
   }
   if(!ps.length){el.innerHTML=`<div class="vazio" style="grid-column:1/-1"><p>Nenhum produto encontrado.</p></div>`;return}
@@ -515,7 +534,7 @@ function renderEstoque(){
     return `<div class="row rowE">${imgP(p,'th')}<div class="grow"><b>${esc(p.nome)}</b><small>${R(p.preco)}${p.custo!=null&&p.custo!==''?' · custo '+R(p.custo):''}</small><div class="mini2"><button class="btnE" data-entrada="${esc(p.id)}" aria-label="Dar entrada em ${esc(p.nome)}">+ Entrada</button><button class="ed" data-edit="${esc(p.id)}" aria-label="Editar ${esc(p.nome)}">${PENC}Editar</button></div></div><div class="estq${e!==null&&e<=5?' baixo':''}">${e===null?'—':e}<small>${e===null?'sem controle':'em estoque'}</small></div></div>`};
   $('#listaProd').innerHTML=filtrando&&!ps.length?`<div class="vazio"><p>Nenhum produto encontrado${q?` para “${esc(ui.qe.trim())}”`:''}${ui.catE?` em ${esc(ui.catE)}`:''}.</p><div class="acoes"><button class="ghost" data-acao="limparFiltroE">Limpar busca</button></div></div>`:ps.length?cats.map(c=>{const g=ps.filter(p=>catDe(p)===c);return (todasCats.length>1?`<div class="grupoL">${esc(c)} <small>${g.length}</small></div>`:'')+g.map(linha).join('')}).join(''):`<div class="vazio">${VAZIO}<p>Nenhum produto ainda.</p><div class="acoes"><button class="btn" data-acao="novoProd">Cadastrar produto</button><button class="ghost" data-acao="exemplos">Usar exemplos</button></div></div>`;
   const reais=todasCats.filter(c=>c!==SEMCAT);
-  $('#listaCat').innerHTML=reais.length?reais.map(c=>{const n=todos.filter(p=>catDe(p)===c).length;return `<div class="row"><span class="th semfoto" style="--h:${hue(c)};width:44px;height:44px;border-radius:12px;font-size:18px">${esc(c.charAt(0).toUpperCase())}</span><div class="grow"><b>${esc(c)}</b><small>${n} ${n>1?'produtos':'produto'}</small></div><button class="ghost" data-rencat="${esc(c)}">Renomear</button></div>`}).join(''):`<p class="muted" style="font-size:14px;margin:0">Ao cadastrar um produto, escreva uma categoria (ex.: Doces, Bebidas). Ela aparece aqui e vira filtro na tela de venda.</p>`;
+  $('#listaCat').innerHTML=reais.length?reais.map(c=>{const n=todos.filter(p=>catDe(p)===c).length;return `<div class="row"><span class="th semfoto" style="--h:${hue(c)};width:44px;height:44px;border-radius:12px;font-size:18px">${esc(c.charAt(0).toUpperCase())}</span><div class="grow"><b>${esc(c)}</b><small>${n} ${n>1?'produtos':'produto'}</small></div><button class="ghost" data-rencat="${esc(c)}">Renomear</button><button class="ghost" data-movcat="${esc(c)}">Mover</button></div>`}).join(''):`<p class="muted" style="font-size:14px;margin:0">Ao cadastrar um produto, escreva uma categoria (ex.: Doces, Bebidas). Ela aparece aqui e vira filtro na tela de venda.</p>`;
 }
 function formEntrada(pid){
   const ps=listaProds();
@@ -538,7 +557,7 @@ function formEntrada(pid){
     const p=S.prods[$('#eP').value];const q=Math.round(num($('#eQ').value));const cu=num($('#eC').value);
     if(!p)return;if(!(q>0))return toast('Informe a quantidade.');
     const k=dkey(),id=newId();
-    const ent={t:Date.now(),p:p.id,n:p.nome,c:catDe(p),q,cu:isNaN(cu)?null:cu,obs:$('#eO').value.trim()};
+    const ent={t:Date.now(),se:setorOk(p.setor),p:p.id,n:p.nome,c:catDe(p),q,cu:isNaN(cu)?null:cu,obs:$('#eO').value.trim()};
     gravarItem(k,'e',id,ent);
     if(!isNaN(cu)&&cu!==p.custo)salvarProd({...p,custo:cu});
     if(temEst(p))ajustarEstoque(p.id,q);else definirEstoque(p.id,q);
@@ -557,17 +576,17 @@ function desfazerEntrada(k,id){
 }
 function renomearCat(c){
   abrir(`<h2>Renomear categoria</h2><form id="fc"><label class="campo"><span>Novo nome para “${esc(c)}”</span><input id="cNome" maxlength="40" value="${esc(c)}" autocomplete="off"></label><p class="muted" style="font-size:14px;margin:0">Se o nome já existir, as duas categorias se juntam. Deixe vazio para tirar os produtos da categoria.</p><div class="fim"><button type="button" class="ghost" data-x>Cancelar</button><button class="btn">Salvar</button></div></form>`);
-  $('#fc').onsubmit=e=>{e.preventDefault();const novo=$('#cNome').value.trim();for(const p of Object.values(S.prods))if(catDe(p)===c)salvarProd({...p,cat:novo});if(ui.cat===c)ui.cat=novo;fechar();render();toast('Categoria atualizada.')};
+  $('#fc').onsubmit=e=>{e.preventDefault();const novo=$('#cNome').value.trim();for(const p of prodsSetor())if(catDe(p)===c)salvarProd({...p,cat:novo});if(ui.cat===c)ui.cat=novo;fechar();render();toast('Categoria atualizada.')};
 }
 function bars(obj,fmtV,label,cor){
   const ent=Object.entries(obj);const mx=Math.max(1,...ent.map(([,v])=>v.v));
   return ent.map(([k,v],i)=>`<div class="bar"><span>${esc(label(k))}</span><em>${fmtV(k,v)}</em><i style="width:${(v.v/mx*100).toFixed(1)}%;animation-delay:${i*60}ms;background:${cor?cor(k):'var(--teal)'}"></i></div>`).join('');
 }
 const foraDaJanela=k=>modo==='fb'&&k<fb.desde&&!fb.carregados.has(k);
-function totDia(k){if(foraDaJanela(k)){const f=S.fech[k]||{};return{total:f.total||0,n:f.n||0,lucro:f.lucro||0,entQ:f.entQ||0}}return resumo(k)}
-function mudouDesde(k){const f=S.fech[k];if(!f||foraDaJanela(k))return false;const r=resumo(k);return Math.abs((f.total||0)-r.total)>.004||f.n!==r.n||(f.entN||0)!==r.ent.length}
+function totDia(k){if(foraDaJanela(k)){const f=fechDe(k)||{};return{total:f.total||0,n:f.n||0,lucro:f.lucro||0,entQ:f.entQ||0}}return resumo(k)}
+function mudouDesde(k){const f=fechDe(k);if(!f||foraDaJanela(k))return false;const r=resumo(k);return Math.abs((f.total||0)-r.total)>.004||f.n!==r.n||(f.entN||0)!==r.ent.length}
 function painelDia(k,modoH){
-  const r=resumo(k),f=S.fech[k],hojeD=k===dkey();
+  const r=resumo(k),f=fechDe(k),hojeD=k===dkey();
   const acao=(f&&!mudouDesde(k)?`<span class="selo">${OK} Finalizado às ${hora(f.fechadoEm)}</span>`:`<button class="btn" data-fechar="${k}">${f?'Atualizar fechamento':'Finalizar o dia'}</button>`)+(f?`<button class="btnImp" data-imprimir="${k}">${ico('impr')}Imprimir</button>`:'');
   let h=`<div class="hero">
     <div class="k big enter"><div><span>${hojeD?'Total vendido hoje':'Total vendido'}</span><b class="num" id="kTot" data-v="0">${R(0)}</b></div><div class="acoes">${acao}</div></div>
@@ -606,14 +625,14 @@ function painelDia(k,modoH){
 }
 function renderHoje(){
   const k=dkey();
-  $('#hojeRes').innerHTML=`<div class="titulo"><h2>Resumo de hoje</h2><p>${esc(dLong(k))}</p></div>`+painelDia(k,true);
+  $('#hojeRes').innerHTML=`<div class="titulo"><h2>Resumo de hoje · ${esc(setorNome(SE()))}</h2><p>${esc(dLong(k))}</p></div>`+painelDia(k,true);
   contar($('#kTot'),resumo(k).total);
 }
 const diasComMov=()=>Object.keys(S.dias).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)&&(vendasDo(k).length||entradasDo(k).length));
 function renderHistorico(){
   const el=$('#histRes');
   if(ui.histDia){
-    const k=ui.histDia,f=S.fech[k];
+    const k=ui.histDia,f=fechDe(k);
     if(foraDaJanela(k)){fbCarregarDia(k);el.innerHTML=`<button class="voltar" data-voltar>‹ Histórico</button><div class="vazio" style="margin-top:20px"><p>Carregando ${esc(dLong(k))} da nuvem…</p></div>`;return}
     el.innerHTML=`<button class="voltar" data-voltar>‹ Histórico</button><div class="titulo"><h2>${esc(dLong(k))}</h2><p>${kdate(k).getFullYear()} · ${f?'finalizado em '+esc(dCurta(dkey(new Date(f.fechadoEm))))+' às '+hora(f.fechadoEm):'não finalizado'}</p></div>`+painelDia(k,false)+(f||resumo(k).n?`<div class="acoes" style="margin-top:12px"><button class="ghost" data-texto="${k}">Ver texto do fechamento</button></div>`:'');
     contar($('#kTot'),resumo(k).total);
@@ -624,9 +643,9 @@ function renderHistorico(){
   const tots=ks.map(k=>resumo(k).total);const mx=Math.max(1,...tots);
   let h=`<div class="titulo"><h2>Histórico</h2><p>Cada dia finalizado fica guardado aqui.</p></div>`;
   h+=`<div class="painel"><h3>Últimos 14 dias</h3><div class="hist">${ks.map((k,i)=>`<button data-abrir="${k}" class="${k===hoje?'sel':''}" aria-label="${esc(dLong(k))}: ${R(tots[i])}" title="${esc(dCurta(k))}: ${R(tots[i])}"><i style="height:${(tots[i]/mx*100).toFixed(1)}%;animation-delay:${i*30}ms"></i><small>${kdate(k).getDate()}</small></button>`).join('')}</div><p class="nota">Total em 14 dias: <b style="color:var(--ink)">${R(tots.reduce((a,b)=>a+b,0))}</b> · toque numa barra para abrir o dia.</p></div>`;
-  const pend=diasComMov().filter(k=>k<hoje&&!S.fech[k]).sort().reverse();
+  const pend=diasComMov().filter(k=>k<hoje&&!fechDe(k)).sort().reverse();
   if(pend.length)h+=`<div class="pend"><h3>Dias não finalizados</h3>${pend.map(k=>{const r=resumo(k);return `<div class="row"><div class="grow"><b>${esc(dLong(k))}</b><small>${r.n} ${r.n===1?'venda':'vendas'} · ${R(r.total)}</small></div><button class="ghost" data-abrir="${k}">Ver</button><button class="btn" data-fechar="${k}">Finalizar</button></div>`}).join('')}</div>`;
-  const fk=Object.keys(S.fech).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)).sort().reverse();
+  const fk=fechDias().filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)).sort().reverse();
   if(!fk.length)h+=`<div class="vazio" style="margin-top:12px"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><p>Quando você finalizar o dia na aba Hoje, o fechamento aparece aqui para consultar depois.</p><div class="acoes"><button class="btn" data-tab="hoje">Ir para Hoje</button></div></div>`;
   else{
     const meses=mapa();fk.forEach(k=>(meses[k.slice(0,7)]=meses[k.slice(0,7)]||[]).push(k));
@@ -647,6 +666,24 @@ function renderCarrinho(){
   $('#cAv').innerHTML=ui.cart.slice(-4).map(i=>imgP(S.prods[i.p]||{nome:i.n},'')).join('');
 }
 
+/* ---------- chave de setor ---------- */
+function renderSetor(){
+  document.documentElement.dataset.setor=SE();
+  const el=$('#setor');if(!el)return;
+  el.innerHTML=Object.entries(SETORES).map(([v,l])=>`<button type="button" data-setor="${v}" aria-pressed="${SE()===v}">${esc(l)}</button>`).join('');
+  const lb=$('#lblHoje');if(lb)lb.textContent='Vendido hoje · '+setorNome(SE());
+}
+function trocarSetor(v){
+  v=setorOk(v);if(v===SE())return;
+  const ir=()=>{
+    ui.setor=v;ui.cart=[];ui.desc='';ui.cat='';ui.catE='';ui.histDia='';ultimoTotal=null;
+    try{localStorage.setItem(SETK,v)}catch(e){}
+    fechar();render();scrollTo({top:0});toast('Caixa '+setorNome(v)+' selecionado.');
+  };
+  if(ui.cart.length)return confirmar(`Trocar para ${setorNome(v)}? O carrinho de ${setorNome(SE())} será esvaziado.`,'Trocar',ir);
+  ir();
+}
+
 /* ---------- folha (sheet) ---------- */
 function abrir(html,depois){$('#sheet').innerHTML=html;document.body.classList.add('aberto');depois&&depois()}
 function fechar(){document.body.classList.remove('aberto');$('#sheet').innerHTML=''}
@@ -664,8 +701,8 @@ function confirmar(txt,okTxt,fn){
   $('#okc').onclick=()=>{fechar();fn()};
 }
 function formMeta(){
-  abrir(`<h2>Meta do dia</h2><form id="fm"><label class="campo"><span>Quanto você quer vender por dia? (R$)</span><input id="mV" inputmode="decimal" value="${esc(dec(S.cfg.meta))}" placeholder="Ex.: 500"></label><p class="muted" style="font-size:14px;margin:0">A barra no topo enche a cada venda. Deixe vazio para tirar a meta.</p><div class="fim"><button type="button" class="ghost" data-x>Cancelar</button><button class="btn">Salvar meta</button></div></form>`);
-  $('#fm').onsubmit=e=>{e.preventDefault();const v=num($('#mV').value);salvarCfg({meta:isNaN(v)||v<=0?null:v});ultimoTotal=null;fechar();render();toast(isNaN(v)||v<=0?'Meta removida.':'Meta salva.')};
+  abrir(`<h2>Meta do dia · ${esc(setorNome(SE()))}</h2><form id="fm"><label class="campo"><span>Quanto você quer vender por dia? (R$)</span><input id="mV" inputmode="decimal" value="${esc(dec(SE()===SETOR_PAD?S.cfg.meta:S.cfg.metaSorvetes))}" placeholder="Ex.: 500"></label><p class="muted" style="font-size:14px;margin:0">A barra no topo enche a cada venda. Deixe vazio para tirar a meta.</p><div class="fim"><button type="button" class="ghost" data-x>Cancelar</button><button class="btn">Salvar meta</button></div></form>`);
+  $('#fm').onsubmit=e=>{e.preventDefault();const v=num($('#mV').value);salvarCfg({[SE()===SETOR_PAD?'meta':'metaSorvetes']:isNaN(v)||v<=0?null:v});ultimoTotal=null;fechar();render();toast(isNaN(v)||v<=0?'Meta removida.':'Meta salva.')};
 }
 
 function formProd(p){
@@ -677,6 +714,7 @@ function formProd(p){
   <form id="fp">
   ${podeFoto?`<div class="fotocampo"><span id="fPrev">${imgP(p.nome?p:{nome:'+'},'prev')}</span><div><label class="ghost">${fotoSrc(p)?'Trocar foto':'Adicionar foto'}<input id="pFoto" type="file" accept="image/*" hidden></label>${fotoSrc(p)?'<button type="button" class="ghost danger" id="pSemFoto">Remover</button>':''}</div></div>`:`<p class="muted" style="font-size:14px">Fotos só podem ser adicionadas por quem pode editar esta página.</p>`}
   <label class="campo"><span>Nome</span><input id="pNome" required maxlength="60" value="${esc(p.nome||'')}" autocomplete="off"></label>
+  <div class="campo"><span>Setor</span><div class="papel" role="group" aria-label="Setor do produto" style="margin:0">${Object.entries(SETORES).map(([v,l])=>`<button type="button" data-psetor="${v}" aria-pressed="${setorOk(p.setor||SE())===v}">${esc(l)}</button>`).join('')}</div></div>
   <label class="campo"><span>Categoria</span><input id="pCat" maxlength="40" list="catsList" value="${esc(p.cat||(!p.id&&ui.cat&&ui.cat!==SEMCAT?ui.cat:''))}" placeholder="Ex.: Doces, Bebidas, Salgados" autocomplete="off"><datalist id="catsList">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>
   <div class="duas">
   <label class="campo"><span>Preço de venda</span><input id="pPreco" inputmode="decimal" required value="${esc(dec(p.preco))}" placeholder="R$ 0,00"></label>
@@ -698,7 +736,8 @@ function formProd(p){
     const nome=$('#pNome').value.trim(),preco=num($('#pPreco').value),custo=num($('#pCusto').value),est=num($('#pEst').value),cat=$('#pCat').value.trim();
     if(!nome)return toast('Informe o nome.');
     if(isNaN(preco)||preco<0)return toast('Preço inválido.');
-    const novo={...p,id:p.id||newId(),nome,cat,preco,custo:isNaN(custo)?null:custo,estoque:isNaN(est)?null:Math.round(est),criado:p.criado||Date.now()};
+    const setor=setorOk(($('[data-psetor][aria-pressed=true]')||{}).dataset?.psetor||p.setor||SE());
+    const novo={...p,id:p.id||newId(),nome,cat,setor,preco,custo:isNaN(custo)?null:custo,estoque:isNaN(est)?null:Math.round(est),criado:p.criado||Date.now()};
     const fotoVelha=p.foto||null;
     if(tirarFoto){delete novo.foto;delete novo.fotoData}
     if(novaFoto){
@@ -715,7 +754,7 @@ function formProd(p){
     const estAntes=p.estoque??null;
     salvarProd(novo,{comEstoque:!p.id||String(estAntes)!==String(novo.estoque)});
     if(fotoVelha&&fotoVelha!==novo.foto)apagarFoto(fotoVelha);
-    fechar();render();toast('Produto salvo.');
+    fechar();render();toast(setor!==SE()?'Produto salvo em '+setorNome(setor)+'.':'Produto salvo.');
   };
   const del=$('#pDel');if(del)del.onclick=()=>confirmar(`Excluir “${p.nome}”?`,'Excluir',()=>{apagarProd(p.id);render();toast('Produto excluído.')});
 }
@@ -747,7 +786,7 @@ function checkout(){
     const obs=($('#cObs')?.value||'').trim();
     if(ui.pag==='fiado'&&!obs)return toast('Informe o nome do cliente para o fiado.');
     const k=dkey(),id=newId();
-    const venda={t:Date.now(),itens:ui.cart.map(i=>({p:i.p,n:i.n,q:i.q,pu:i.pu,cu:i.cu??null,c:i.p&&S.prods[i.p]?catDe(S.prods[i.p]):'Avulso'})),desc:t.desc,total:Math.round(t.tot*100)/100,pag:ui.pag,obs};
+    const venda={t:Date.now(),se:SE(),itens:ui.cart.map(i=>({p:i.p,n:i.n,q:i.q,pu:i.pu,cu:i.cu??null,c:i.p&&S.prods[i.p]?catDe(S.prods[i.p]):'Avulso'})),desc:t.desc,total:Math.round(t.tot*100)/100,pag:ui.pag,obs};
     const ta=turnoAberto();if(ta){venda.tu=ta.id;venda.vd=ta.nome}
     gravarVenda(k,id,venda);mexerEstoque(venda.itens,-1);
     ui.cart=[];ui.desc='';fechar();render();
@@ -758,7 +797,7 @@ function formAbrirTurno(){
   const ab=turnoAberto();
   if(ab)return confirmar(`O turno de ${ab.nome} ainda está aberto. Encerrar antes de abrir outro?`,'Encerrar turno',()=>formEncerrar(ab.id));
   const nomes=[...new Set(listaTurnos().slice().reverse().map(t=>t.nome))].slice(0,6);
-  abrir(`<h2>Abrir turno</h2><p class="muted" style="margin:-4px 0 12px">As vendas a partir de agora ficam no nome de quem abriu.</p><form id="ft">
+  abrir(`<h2>Abrir turno · ${esc(setorNome(SE()))}</h2><p class="muted" style="margin:-4px 0 12px">As vendas de ${esc(setorNome(SE()))} a partir de agora ficam no nome de quem abriu.</p><form id="ft">
   ${nomes.length?`<div class="chips" style="margin:0 0 10px">${nomes.map(n=>`<button type="button" data-nomet="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
   <label class="campo"><span>Quem está no caixa</span><input id="tN" maxlength="40" required autocomplete="off" placeholder="Seu nome"></label>
   <label class="campo"><span>Troco na gaveta (R$)</span><input id="tF" inputmode="decimal" placeholder="0,00"></label>
@@ -766,7 +805,7 @@ function formAbrirTurno(){
   $('#ft').onsubmit=e=>{
     e.preventDefault();const nome=$('#tN').value.trim();if(!nome)return toast('Informe o nome.');
     const f=$('#tF').value.trim()?num($('#tF').value):0;if(isNaN(f)||f<0)return toast('Troco inválido.');
-    const t={id:newId(),nome:nome.slice(0,40),ini:Date.now(),fim:null,fundo:Math.round(f*100)/100,contado:null,dia:dkey()};
+    const t={id:newId(),nome:nome.slice(0,40),setor:SE(),ini:Date.now(),fim:null,fundo:Math.round(f*100)/100,contado:null,dia:dkey()};
     salvarTurno(t);fechar();render();toast('Turno de '+t.nome+' aberto.');
   };
 }
@@ -804,8 +843,8 @@ function estornar(k,id,silencioso){
 }
 function textoFechamento(k){
   const r=resumo(k);
-  let t=`Fechamento — ${dCurta(k)}\n\nTotal vendido: ${R(r.total)}\nVendas: ${r.n} · Ticket médio: ${R(r.ticket)}\nLucro estimado: ${R(r.lucro)}`;
-  if(k===dkey()&&Number(S.cfg.meta)>0)t+=`\nMeta: ${R(S.cfg.meta)} (${Math.round(r.total/S.cfg.meta*100)}%)`;
+  let t=`Fechamento ${setorNome(SE())} — ${dCurta(k)}\n\nTotal vendido: ${R(r.total)}\nVendas: ${r.n} · Ticket médio: ${R(r.ticket)}\nLucro estimado: ${R(r.lucro)}`;
+  if(k===dkey()&&metaDe()>0)t+=`\nMeta: ${R(metaDe())} (${Math.round(r.total/metaDe()*100)}%)`;
   if(r.desc)t+=`\nDescontos: ${R(r.desc)}`;
   const tds=turnosDoDia(k);
   if(tds.length)t+=`\n\nPor turno:\n`+tds.map(x=>`• ${x.t.nome}${x.solto?'':' ('+hora(x.t.ini)+(x.t.fim?'–'+hora(x.t.fim):', aberto')+')'}: ${R(x.total)} (${x.n})${x.solto?'':' · gaveta '+R(x.gaveta)}`).join('\n');
@@ -822,20 +861,20 @@ function textoFechamento(k){
 function quemEncerra(k){
   const a=turnoAberto();if(a)return a.nome;
   const ts=turnosDoDia(k).filter(x=>!x.solto);if(ts.length)return ts[ts.length-1].t.nome;
-  const f=S.fech[k];if(f&&f.por)return f.por;
-  const fs=Object.values(S.fech).filter(x=>x.por).sort((a,b)=>b.fechadoEm-a.fechadoEm);return fs.length?fs[0].por:'';
+  const f=fechDe(k);if(f&&f.por)return f.por;
+  const fs=Object.values(S.fech).filter(x=>x.por&&x.setor===SE()).sort((a,b)=>b.fechadoEm-a.fechadoEm);return fs.length?fs[0].por:'';
 }
 function fecharDia(k){
-  const txt=textoFechamento(k),f=S.fech[k],hojeD=k===dkey();
-  abrir(`<h2>${f?'Atualizar fechamento':'Finalizar o dia'}</h2><p class="muted" style="margin:-4px 0 12px">${esc(dLong(k))}</p>${(()=>{const a=turnoAberto();return hojeD&&a?`<div class="aviso" style="margin:0 0 12px"><span>O turno de ${esc(a.nome)} ainda está aberto.</span><button class="ghost" data-encerrar="${esc(a.id)}">Encerrar turno</button></div>`:''})()}<label class="campo"><span>Quem está encerrando</span><input id="fPor" maxlength="40" autocomplete="off" placeholder="Seu nome" value="${esc(quemEncerra(k))}"></label><pre class="txt" id="ftxt"></pre><p class="muted" style="font-size:14px">${hojeD?'Você ainda pode vender depois de finalizar. Se vender, é só atualizar o fechamento.':'O fechamento fica guardado no Histórico.'}</p><div class="fim"><button class="ghost" data-x>Voltar</button><button class="btn coral" id="okF">${f?'Atualizar e salvar':'Finalizar e salvar no histórico'}</button></div>`);
+  const txt=textoFechamento(k),f=fechDe(k),hojeD=k===dkey();
+  abrir(`<h2>${f?'Atualizar fechamento':'Finalizar o dia'} · ${esc(setorNome(SE()))}</h2><p class="muted" style="margin:-4px 0 12px">${esc(dLong(k))} · só as vendas de ${esc(setorNome(SE()))}</p>${(()=>{const a=turnoAberto();return hojeD&&a?`<div class="aviso" style="margin:0 0 12px"><span>O turno de ${esc(a.nome)} ainda está aberto.</span><button class="ghost" data-encerrar="${esc(a.id)}">Encerrar turno</button></div>`:''})()}<label class="campo"><span>Quem está encerrando</span><input id="fPor" maxlength="40" autocomplete="off" placeholder="Seu nome" value="${esc(quemEncerra(k))}"></label><pre class="txt" id="ftxt"></pre><p class="muted" style="font-size:14px">${hojeD?'Você ainda pode vender depois de finalizar. Se vender, é só atualizar o fechamento.':'O fechamento fica guardado no Histórico.'}</p><div class="fim"><button class="ghost" data-x>Voltar</button><button class="btn coral" id="okF">${f?'Atualizar e salvar':'Finalizar e salvar no histórico'}</button></div>`);
   $('#ftxt').textContent=txt;
   $('#okF').onclick=()=>{
     const por=$('#fPor').value.trim().slice(0,40);
     if(!por){$('#fPor').focus();return toast('Informe quem está encerrando o dia.')}
     const r=resumo(k),txt2=txt+'\n\nEncerrado por: '+por;
-    salvarFech(k,{dia:k,fechadoEm:Date.now(),total:Math.round(r.total*100)/100,n:r.n,ticket:Math.round(r.ticket*100)/100,lucro:Math.round(r.lucro*100)/100,desc:r.desc,entN:r.ent.length,entQ:r.entQ,texto:txt2,por});
+    salvarFech(fechId(k,SE()),{dia:k,setor:SE(),fechadoEm:Date.now(),total:Math.round(r.total*100)/100,n:r.n,ticket:Math.round(r.ticket*100)/100,lucro:Math.round(r.lucro*100)/100,desc:r.desc,entN:r.ent.length,entQ:r.entQ,texto:txt2,por});
     if(!calmo&&!f)confete();
-    abrir(`<h2>Dia finalizado</h2><p class="muted" style="margin:-4px 0 12px">Salvo no Histórico por ${esc(por)}.</p><div class="retirar"><span>Total a retirar da gaveta</span><b>${R(r.total)}</b><small>${r.n} ${r.n===1?'venda':'vendas'} no dia. O troco fica na gaveta.</small></div>${papelSel()}<div class="fim"><button class="ghost" data-vhist="${k}">Ver no histórico</button><button class="ghost" id="copiar">Copiar resumo</button><button class="btn coral" data-imprimir="${k}">${ico('impr')}Imprimir</button></div>`);
+    abrir(`<h2>Dia finalizado</h2><p class="muted" style="margin:-4px 0 12px">Caixa ${esc(setorNome(SE()))} · salvo no Histórico por ${esc(por)}.</p><div class="retirar"><span>Total a retirar da gaveta</span><b>${R(r.total)}</b><small>${r.n} ${r.n===1?'venda':'vendas'} no dia. O troco fica na gaveta.</small></div>${papelSel()}<div class="fim"><button class="ghost" data-vhist="${k}">Ver no histórico</button><button class="ghost" id="copiar">Copiar resumo</button><button class="btn coral" data-imprimir="${k}">${ico('impr')}Imprimir</button></div>`);
     $('#copiar').onclick=()=>copiar(txt2);
     render();
   };
@@ -844,9 +883,9 @@ const PAPEL='minhasvendas.papel';
 const papel=()=>{try{return localStorage.getItem(PAPEL)==='58'?'58':'80'}catch(e){return '80'}};
 const papelSel=()=>`<div class="papel" role="group" aria-label="Largura da bobina"><span>Bobina</span>${['58','80'].map(w=>`<button type="button" data-papel="${w}" aria-pressed="${papel()===w}">${w} mm</button>`).join('')}</div>`;
 function cupomHtml(k){
-  const r=resumo(k),f=S.fech[k]||{};
+  const r=resumo(k),f=fechDe(k)||{};
   const L=(a,b,cl)=>`<div class="l${cl?' '+cl:''}"><span>${a}</span><span>${b}</span></div>`;
-  let h=`<div class="c">MINHAS VENDAS</div><div class="c b">FECHAMENTO DO DIA</div><div class="c">${esc(dCurta(k))}</div>`;
+  let h=`<div class="c">MINHAS VENDAS</div><div class="c b">FECHAMENTO DO DIA</div><div class="c big2">CAIXA ${esc(setorNome(SE()).toUpperCase())}</div><div class="c">${esc(dCurta(k))}</div>`;
   h+=`<div class="c">${f.fechadoEm?'Encerrado às '+hora(f.fechadoEm):'Não finalizado'}${f.por?' por':''}</div>${f.por?`<div class="c b">${esc(f.por)}</div>`:''}<hr>`;
   h+=`<div class="c">TOTAL A RETIRAR</div><div class="c big">${R(r.total)}</div><div class="c">${r.n} ${r.n===1?'venda':'vendas'}</div>`;
   // turnos lado a lado: uma coluna por pessoa (turnos com o mesmo nome se somam)
@@ -872,7 +911,7 @@ function imprimir(k){
 }
 addEventListener('afterprint',()=>document.body.classList.remove('imprimindo'));
 function verTexto(k){
-  const f=S.fech[k],txt=f&&!mudouDesde(k)&&f.texto?f.texto:textoFechamento(k);
+  const f=fechDe(k),txt=f&&!mudouDesde(k)&&f.texto?f.texto:textoFechamento(k);
   abrir(`<h2>Texto do fechamento</h2><pre class="txt" id="ftxt"></pre>${papelSel()}<div class="fim"><button class="ghost" data-x>Fechar</button><button class="ghost" id="copiar">Copiar resumo</button><button class="btn coral" data-imprimir="${k}">${ico('impr')}Imprimir</button></div>`);
   $('#ftxt').textContent=txt;$('#copiar').onclick=()=>copiar(txt);
 }
@@ -899,11 +938,13 @@ document.addEventListener('click',e=>{
   if(d.fechar)return fecharDia(d.fechar);
   if(d.imprimir)return imprimir(d.imprimir);
   if(d.papel){try{localStorage.setItem(PAPEL,d.papel)}catch(err){}$$('[data-papel]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.papel===d.papel));return}
+  if(d.psetor){$$('[data-psetor]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.psetor===d.psetor));return}
+  if(d.setor)return trocarSetor(d.setor);
   if(d.acao==='abrirTurno')return formAbrirTurno();
   if(d.encerrar)return formEncerrar(d.encerrar);
   if(d.verturno)return verTurno(d.verturno);
   if(d.nomet!=null){const i=$('#tN');if(i){i.value=d.nomet;$('#tF').focus()}return}
-  if(d.csv)return baixar('vendas-'+d.csv+'.csv',csvDia(d.csv),'text/csv');
+  if(d.csv)return baixar('vendas-'+SE()+'-'+d.csv+'.csv',csvDia(d.csv),'text/csv');
   if(d.texto)return verTexto(d.texto);
   if(d.entrada!=null)return formEntrada(d.entrada);
   if(d.desent)return confirmar('Desfazer esta entrada de estoque?','Desfazer',()=>desfazerEntrada(d.k,d.desent));
@@ -914,10 +955,12 @@ document.addEventListener('click',e=>{
   if(d.add)return addCarrinho(d.add,b);
   if(d.cat!=null){ui.cat=d.cat;renderVender();return}
   if(d.rencat)return renomearCat(d.rencat);
+  if(d.movcat!=null){const c=d.movcat,dest=Object.keys(SETORES).find(x=>x!==SE()),ps=prodsSetor().filter(p=>catDe(p)===c);
+    return confirmar(`Mover os ${ps.length} ${ps.length>1?'produtos':'produto'} de “${c}” para o caixa ${setorNome(dest)}?`,'Mover',()=>{for(const p of ps)salvarProd({...p,setor:dest});if(ui.cat===c)ui.cat='';render();toast(ps.length+(ps.length>1?' produtos movidos':' produto movido')+' para '+setorNome(dest)+'.')})}
   if(d.edit)return formProd(S.prods[d.edit]);
   if(d.acao==='novoProd')return formProd();
   if(d.acao==='limparFiltroE'){ui.qe='';ui.catE='';$('#qe').value='';renderEstoque();return}
-  if(d.acao==='exemplos'){[['Bolo de pote',12,5,20,'Doces'],['Brigadeiro gourmet',3.5,1.2,60,'Doces'],['Torta de limão (fatia)',9,3.5,null,'Doces'],['Café 200 ml',4,1,null,'Bebidas'],['Suco natural',7,2.5,null,'Bebidas'],['Salgado assado',6.5,2.2,4,'Salgados']].forEach(([nome,preco,custo,estoque,cat])=>salvarProd({id:newId(),nome,cat,preco,custo,estoque,criado:Date.now()},{comEstoque:true}));render();toast('Exemplos criados — edite ou exclua em Estoque.');return}
+  if(d.acao==='exemplos'){[['Bolo de pote',12,5,20,'Doces'],['Brigadeiro gourmet',3.5,1.2,60,'Doces'],['Torta de limão (fatia)',9,3.5,null,'Doces'],['Café 200 ml',4,1,null,'Bebidas'],['Suco natural',7,2.5,null,'Bebidas'],['Salgado assado',6.5,2.2,4,'Salgados']].forEach(([nome,preco,custo,estoque,cat])=>salvarProd({id:newId(),nome,cat,setor:SE(),preco,custo,estoque,criado:Date.now()},{comEstoque:true}));render();toast('Exemplos criados — edite ou exclua em Estoque.');return}
   if(d.mais!=null){ui.cart[+d.mais].q++;checkout();renderCarrinho();return}
   if(d.menos!=null){const i=ui.cart[+d.menos];i.q--;if(i.q<=0)ui.cart.splice(+d.menos,1);if(!ui.cart.length){fechar();render();return}checkout();renderCarrinho();return}
   if(d.pag){ui.pag=d.pag;const desc=$('#cDesc')?.value;if(desc!=null)ui.desc=desc;const s=$('#sheet').scrollTop;checkout();$('#sheet').style.animation='none';$('#sheet').scrollTop=s;requestAnimationFrame(()=>$('#sheet').style.animation='');return}
@@ -956,7 +999,7 @@ $('#instalar').onclick=async()=>{if(!evInstalar)return;evInstalar.prompt();await
 if(!window.claude&&'serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 
 const hot=window.claude&&window.claude.hot;
-if(hot)hot.snapshot(()=>({ui:{tab:ui.tab,cart:ui.cart,pag:ui.pag,desc:ui.desc,q:ui.q,cat:ui.cat,qe:ui.qe,catE:ui.catE,histDia:ui.histDia}}));
+if(hot)hot.snapshot(()=>({ui:{setor:ui.setor,tab:ui.tab,cart:ui.cart,pag:ui.pag,desc:ui.desc,q:ui.q,cat:ui.cat,qe:ui.qe,catE:ui.catE,histDia:ui.histDia}}));
 const start=d=>{if(d&&d.ui)Object.assign(ui,d.ui);$('#q').value=ui.q||'';$('#qe').value=ui.qe||'';render();conectar()};
 if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data||{});
 }
